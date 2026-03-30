@@ -1,0 +1,204 @@
+E-commerce Learning TODO Roadmap
+================================
+Purpose:
+- Guide you step-by-step through building and learning a Java + Spring Boot e-commerce API using this repository.
+- Each TODO item lists exact files to edit/create, learning goals, approximate time, and useful hints.
+
+How to use this file:
+- Work one task at a time. Mark tasks complete as you finish them.
+- Commit after each small task with a clear message (e.g., "feat: add Product entity").
+- If you get stuck, open the file(s) involved, read logs, and debug with breakpoints.
+
+Phase 0 — Prep & Run (10-30 min)
+- [ ] 0.1 Run the app locally
+      - Goal: Start the Spring Boot app and view H2 console.
+      - Commands: run the project (IDE run or `mvn spring-boot:run`).
+      - Confirm: App listens on port 8081, SQL logs appear.
+      - Files to inspect:
+        - ecom/src/main/java/com/api/ecom/EcomApplication.java
+        - ecom/src/main/resources/application.properties
+      - Hints:
+        - Visit http://localhost:8081/h2-console and use JDBC URL: jdbc:h2:mem:testdb, user: sa
+        - Note `spring.jpa.hibernate.ddl-auto=create-drop` — DB resets each start.
+
+Phase 1 — Domain model completion (1-3 hours)
+- [*] 1.1 Add Product entity
+      - File to create:
+        - ecom/src/main/java/com/api/ecom/model/Product.java
+      - Fields to include:
+        - Long id (PK), String name, String description, BigDecimal price, Category category (ManyToOne), timestamps optional
+      - Learn:
+        - `@Entity`, `@Id`, `@GeneratedValue`, `@ManyToOne`, fetch types, cascading basics.
+      - Hints:
+        - Use `jakarta.persistence` annotations (consistent with existing Category).
+        - Keep mapping unidirectional from Product → Category initially.
+
+- [ ] 1.2 Add ProductRepository
+      - File to create:
+        - ecom/src/main/java/com/api/ecom/repository/ProductRepository.java
+      - Content:
+        - `interface ProductRepository extends JpaRepository<Product, Long>`
+        - Add derived query `List<Product> findByNameContainingIgnoreCase(String q);`
+      - Learn:
+        - Spring Data JPA derived query naming conventions.
+
+Phase 2 — Category REST CRUD (2-4 hours)
+- [ ] 2.1 Create CategoryController with basic CRUD
+      - File to create:
+        - ecom/src/main/java/com/api/ecom/controller/CategoryController.java
+      - Endpoints:
+        - GET /api/categories
+        - GET /api/categories/{id}
+        - POST /api/categories
+        - PUT /api/categories/{id}
+        - DELETE /api/categories/{id}
+      - Implementation note:
+        - Initially inject `CategoryRepository` directly into controller.
+      - Learn:
+        - `@RestController`, `@RequestMapping`, `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping`, `@PathVariable`, `@RequestBody`.
+      - Hints:
+        - Return `ResponseEntity` for flexible status codes.
+        - Test with curl/Postman: POST JSON { "name":"Phones", "description":"Mobile phones" }.
+
+Phase 3 — Product REST CRUD & relationship use (2-4 hours)
+- [ ] 3.1 Create ProductController
+      - File to create:
+        - ecom/src/main/java/com/api/ecom/controller/ProductController.java
+      - Endpoints:
+        - GET /api/products
+        - GET /api/products/{id}
+        - POST /api/products (accept `categoryId` in body)
+        - PUT /api/products/{id}
+        - DELETE /api/products/{id}
+      - Learn:
+        - Handling ManyToOne relationships in requests (link by id).
+      - Hints:
+        - Avoid returning Category embedded object to keep JSON simple at first.
+        - If JSON infinite recursion appears later, use `@JsonIgnoreProperties` or DTOs.
+
+Phase 4 — Service layer & DTOs (3-6 hours)
+- [ ] 4.1 Extract services
+      - Files to create:
+        - ecom/src/main/java/com/api/ecom/service/CategoryService.java
+        - ecom/src/main/java/com/api/ecom/service/ProductService.java
+      - Actions:
+        - Move business logic from controllers into services.
+        - Services call repositories and throw domain exceptions for not-found.
+      - Learn:
+        - `@Service`, separation of concerns, where to put validations and transaction boundaries.
+
+- [ ] 4.2 Add DTOs and mappers
+      - Files to create:
+        - ecom/src/main/java/com/api/ecom/dto/CategoryDto.java
+        - ecom/src/main/java/com/api/ecom/dto/ProductDto.java
+        - optional small mapper classes or static mapping methods in services
+      - DTOs shape:
+        - CategoryDto: id, name, description
+        - ProductDto: id, name, description, price, categoryId
+      - Learn:
+        - Why DTOs decouple API from persistence models.
+      - Hints:
+        - Map manually at first. Later, introduce MapStruct if desired.
+
+Phase 5 — Validation & Global Exception Handling (2-4 hours)
+- [ ] 5.1 Add validation
+      - Update DTOs with `jakarta.validation` annotations: `@NotBlank`, `@NotNull`, `@Positive`.
+      - Use `@Valid` in controller method parameters.
+
+- [ ] 5.2 Add GlobalExceptionHandler
+      - File to create:
+        - ecom/src/main/java/com/api/ecom/exception/GlobalExceptionHandler.java
+      - Actions:
+        - Handle `EntityNotFoundException` or custom NotFoundException
+        - Handle `MethodArgumentNotValidException` to return friendly validation errors
+      - Learn:
+        - `@ControllerAdvice`, building error response structure with timestamp, message, details.
+
+Phase 6 — Pagination, Sorting, and Filtering (2-4 hours)
+- [ ] 6.1 Add pageable endpoints
+      - Update ProductRepository / CategoryRepository usage to accept `Pageable`.
+      - Add endpoints like:
+        - GET /api/products?page=0&size=10&sort=price,asc
+      - Learn:
+        - `Pageable`, `Page<T>`, `Sort`, and query parameter binding.
+
+- [ ] 6.2 Add filtering/search
+      - Implement query methods or `@Query` where needed.
+      - Example: `findByNameContainingIgnoreCase`.
+
+Phase 7 — Testing (3-6 hours)
+- [ ] 7.1 Unit tests for services
+      - Files to create:
+        - ecom/src/test/java/com/api/ecom/service/CategoryServiceTest.java
+        - ecom/src/test/java/com/api/ecom/service/ProductServiceTest.java
+      - Learn:
+        - JUnit 5 basics, Mockito for mocking repositories.
+      - Hints:
+        - Start with simple service method tests (no Spring context).
+
+- [ ] 7.2 Controller tests / integration tests
+      - Files to create:
+        - ecom/src/test/java/com/api/ecom/controller/CategoryControllerTest.java
+      - Use:
+        - MockMvc for controller layer tests, `@SpringBootTest`/TestRestTemplate for integration tests.
+      - Learn:
+        - Differences between unit, slice, and integration tests.
+
+Phase 8 — Advanced features / polish (ongoing)
+- [ ] 8.1 Add OpenAPI / Swagger
+      - Add Springdoc dependency and basic config to generate API docs.
+      - File (optional): README update and OpenAPI config.
+
+- [ ] 8.2 Security (optional)
+      - Add Spring Security configuration at:
+        - ecom/src/main/java/com/api/ecom/config/SecurityConfig.java
+      - Start with basic auth/JWT depending on interest.
+
+- [ ] 8.3 Database migrations
+      - Add Flyway or Liquibase (pom change) and configure migration scripts.
+
+- [ ] 8.4 Dockerize
+      - Add `Dockerfile` and optional `docker-compose.yml` for the app and a real DB (Postgres).
+
+- [ ] 8.5 CI / GitHub Actions
+      - Add .github/workflows/ci.yml to run tests on push.
+
+Daily practical checklist (first 7 days)
+- Day 1: Run app + create Product entity & repository.
+- Day 2: Implement CategoryController (CRUD) and test with Postman.
+- Day 3: Implement ProductController (CRUD) and link to Category.
+- Day 4: Extract services + add basic DTOs.
+- Day 5: Add validation + global exception handler.
+- Day 6: Add pagination & search.
+- Day 7: Add unit tests for services.
+
+Commit message suggestions
+- Use conventional-style short messages:
+  - feat: add Product entity
+  - feat: add CategoryController CRUD
+  - refactor: extract CategoryService
+  - test: add CategoryService unit tests
+  - fix: validation for ProductDto
+
+Debugging & troubleshooting tips
+- If JSON infinite recursion occurs:
+  - Option 1: Use DTOs for responses.
+  - Option 2: Use `@JsonManagedReference` / `@JsonBackReference` or `@JsonIgnoreProperties`.
+- Use logging (add `log.info(...)` in services/controllers) and run with `spring.jpa.show-sql=true` to view SQL.
+- If entities not persisted:
+  - Check `@Transactional` boundaries, ensure save() is called on repository.
+- For "404 Not Found" when expecting resource:
+  - Verify repository findById usage and error handling; check ID types (Long vs String).
+
+Learning resources (selected)
+- Spring Guides: "Building a RESTful Web Service", "Accessing Data with JPA"
+- Official Spring Boot reference docs
+- Short Java refreshers: OOP, collections, exceptions, streams
+- Use the H2 console to inspect tables and rows quickly.
+
+If you want, I can:
+- Generate the `Product.java` and `ProductRepository.java` contents for you to paste into the repo.
+- Scaffold `CategoryController` with all endpoints using existing `Category` model.
+- Produce example curl commands for each endpoint.
+
+End of TODO.
